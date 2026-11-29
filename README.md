@@ -29,25 +29,16 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 ### Demo Screenshots & LangSmith Trace
 
-<details>
-<summary>View all 4 response paths (KB, Web, Fallback, Direct) and LangSmith trace</summary>
+| Knowledge Base (`KB`) | Web Search (`WEB`) |
+|---|---|
+| ![Knowledge Base Path](docs/screenshots/path_kb.jpg) | ![Web Search Path](docs/screenshots/path_web.jpg) |
 
-#### 1. Knowledge Base (`KB`)
-![Knowledge Base Path](docs/screenshots/path_kb.jpg)
+| Best Effort (`FALLBACK`) | Quick Reply (`DIRECT`) |
+|---|---|
+| ![Fallback Path](docs/screenshots/path_fallback.jpg) | ![Direct Reply Path](docs/screenshots/path_direct.png) |
 
-#### 2. Web Search (`WEB`)
-![Web Search Path](docs/screenshots/path_web.jpg)
-
-#### 3. Best Effort (`FALLBACK`)
-![Fallback Path](docs/screenshots/path_fallback.jpg)
-
-#### 4. Quick Reply (`DIRECT`)
-![Direct Reply Path](docs/screenshots/path_direct.png)
-
-#### 5. LangSmith Trace Waterfall
+#### LangSmith Trace Waterfall
 ![LangSmith Trace](docs/screenshots/langsmith_trace.jpg)
-
-</details>
 
 ---
 
