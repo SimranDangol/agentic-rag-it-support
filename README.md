@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml/badge.svg)](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml)
 
+**🚀 [Live Demo](https://agentic-rag-it-support-sandy.vercel.app/) · [API Docs](https://agentic-rag-it-support-98ga.onrender.com/docs)**
+
 An agentic RAG system that routes employee IT questions across three paths — a private knowledge base, live web search, and an honest "I don't know" fallback — while grounding every answer against retrieved context before returning it. Built with LangGraph, Groq, Pinecone, FastAPI, and Next.js. All metrics are measured by an automated evaluation harness and gated in CI on every push.
 
 ---
