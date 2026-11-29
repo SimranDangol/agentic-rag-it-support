@@ -27,6 +27,28 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 | `FALLBACK` | KB + web both insufficient, or grounding fails twice | Honest "I don't know" — no hallucinated answer |
 | `DIRECT` | Router classifies question as `small_talk` | Friendly reply, no retrieval |
 
+### Demo Screenshots & LangSmith Trace
+
+<details>
+<summary>View all 4 response paths (KB, Web, Fallback, Direct) and LangSmith trace</summary>
+
+#### 1. Knowledge Base (`KB`)
+![Knowledge Base Path](docs/screenshots/path_kb.jpg)
+
+#### 2. Web Search (`WEB`)
+![Web Search Path](docs/screenshots/path_web.jpg)
+
+#### 3. Best Effort (`FALLBACK`)
+![Fallback Path](docs/screenshots/path_fallback.jpg)
+
+#### 4. Quick Reply (`DIRECT`)
+![Direct Reply Path](docs/screenshots/path_direct.png)
+
+#### 5. LangSmith Trace Waterfall
+![LangSmith Trace](docs/screenshots/langsmith_trace.jpg)
+
+</details>
+
 ---
 
 ## Stack
