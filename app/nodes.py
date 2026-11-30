@@ -1,3 +1,4 @@
+import re
 import time
 from typing import TypedDict
 
@@ -8,6 +9,21 @@ from app.llm import require_llm
 from app.retrieval import expand_adjacent_chunks, retrieve
 
 tavily = TavilyClient(api_key=config.TAVILY_API_KEY) if config.TAVILY_API_KEY else None
+
+
+def _invoke_llm(llm, prompt: str, max_retries: int = 2):
+    """Invoke an LLM with bounded retry on transient Groq 429 rate-limit errors."""
+    for attempt in range(max_retries + 1):
+        try:
+            return llm.invoke(prompt)
+        except Exception as exc:
+            msg = str(exc).lower()
+            if attempt < max_retries and ("429" in msg or "rate_limit" in msg):
+                match = re.search(r"try again in ([0-9.]+)s", str(exc), re.IGNORECASE)
+                wait = min(float(match.group(1)) + 0.5, 8.0) if match else 2.0 * (attempt + 1)
+                time.sleep(wait)
+                continue
+            raise
 
 
 class State(TypedDict, total=False):
@@ -43,9 +59,10 @@ def timed(name: str):
 @timed("router")
 def route(state: State) -> dict:
     llm = require_llm("router")
-    r = llm.invoke(
+    r = _invoke_llm(
+        llm,
         "Classify the message. 'it_question' = any technical/IT support problem or request. "
-        "'small_talk' = greetings, thanks, chit-chat.\nMessage: " + state["question"]
+        "'small_talk' = greetings, thanks, chit-chat.\nMessage: " + state["question"],
     )
     return {"route": r.route}
 
@@ -53,9 +70,10 @@ def route(state: State) -> dict:
 @timed("direct")
 def direct(state: State) -> dict:
     llm = require_llm("fast")
-    msg = llm.invoke(
+    msg = _invoke_llm(
+        llm,
         "You are a friendly IT helpdesk bot. Reply in one short sentence and "
-        "offer help with IT issues.\nUser: " + state["question"]
+        "offer help with IT issues.\nUser: " + state["question"],
     )
     return {"answer": msg.content, "path": "DIRECT", "sources": [], "grounded": True}
 
@@ -69,9 +87,10 @@ def retrieve_node(state: State) -> dict:
 def grade_evidence(state: State) -> dict:
     llm = require_llm("evidence")
     ctx = "\n\n".join(d["text"] for d in state["docs"])
-    g = llm.invoke(
+    g = _invoke_llm(
+        llm,
         f"Question: {state['question']}\n\nContext:\n{ctx}\n\n"
-        "Does the context contain enough information to answer the question? Be strict."
+        "Does the context contain enough information to answer the question? Be strict.",
     )
     return {"kb_ok": g.sufficient == "yes"}
 
@@ -111,7 +130,7 @@ def generate(state: State) -> dict:
         path = "WEB"
 
     fb = state.get("feedback", "")
-    out = llm.invoke(GEN_PROMPT.format(feedback=fb, ctx=ctx, q=state["question"]))
+    out = _invoke_llm(llm, GEN_PROMPT.format(feedback=fb, ctx=ctx, q=state["question"]))
     return {"answer": out.content, "sources": sources, "path": path, "context": ctx}
 
 
@@ -121,10 +140,11 @@ def check_grounding(state: State) -> dict:
         return {"grounded": True}
 
     llm = require_llm("grounding")
-    g = llm.invoke(
+    g = _invoke_llm(
+        llm,
         f"Context:\n{state['context']}\n\nAnswer:\n{state['answer']}\n\n"
         "Is every factual claim in the answer supported by the context? "
-        "List unsupported claims, if any."
+        "List unsupported claims, if any.",
     )
 
     if g.grounded == "yes":
@@ -141,10 +161,11 @@ def check_grounding(state: State) -> dict:
 @timed("fallback")
 def fallback(state: State) -> dict:
     llm = require_llm("big")
-    out = llm.invoke(
+    out = _invoke_llm(
+        llm,
         "Give a short, careful best-effort answer to this IT question, and state "
         "clearly that you could not verify it against company documents.\n"
-        + state["question"]
+        + state["question"],
     )
     note = (
         "\n\nNote: I could not confirm this from our knowledge base or trusted web sources. "

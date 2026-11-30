@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { AUTH_COOKIE_NAME, parseSessionToken } from "@/lib/auth";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -50,9 +51,23 @@ export async function POST(request: Request) {
       headers,
       body: JSON.stringify({ message: body.message }),
       cache: "no-store",
-      signal: AbortSignal.timeout(130_000),
+      signal: AbortSignal.timeout(58_000),
     });
-    const responseBody: unknown = await response.json();
+    const rawText = await response.text();
+    let responseBody: unknown;
+    try {
+      responseBody = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      return NextResponse.json(
+        {
+          detail:
+            response.status === 502 || response.status === 504
+              ? "The backend is waking up from sleep. Please retry in a few seconds."
+              : `Backend returned an unexpected response (HTTP ${response.status}).`,
+        },
+        { status: response.status >= 400 ? response.status : 502 },
+      );
+    }
 
     return NextResponse.json(responseBody, { status: response.status });
   } catch (error) {
