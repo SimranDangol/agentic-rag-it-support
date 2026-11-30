@@ -142,6 +142,9 @@ export default function Home() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Wake the Render backend immediately on page load so cold starts happen before the first message.
+    void fetch("/api/health").catch(() => {});
+
     async function checkAuth() {
       try {
         const res = await fetch("/api/auth/me");
@@ -212,11 +215,22 @@ export default function Home() {
     setPending(true);
 
     try {
-      const response = await fetch("/api/chat", {
+      let response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
       });
+
+      // Retry once automatically if the Render backend is still finishing a cold start
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message }),
+        });
+      }
+
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(getErrorMessage(result));
       if (!isChatResponse(result)) {
