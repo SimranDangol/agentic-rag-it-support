@@ -1,18 +1,20 @@
-# Enterprise IT Support Agentic RAG Copilot
+# Agentic RAG IT Support Copilot
 
 [![CI](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml/badge.svg)](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml)
 
-**🚀 [Live Demo](https://agentic-rag-it-support-sandy.vercel.app/) · [API Docs](https://agentic-rag-it-support-98ga.onrender.com/docs)**
+**[Live Demo](https://agentic-rag-it-support-sandy.vercel.app/) · [API Docs](https://agentic-rag-it-support-98ga.onrender.com/docs)**
 
-> ⏱ First response may take 30–60s if the Render backend is waking from sleep (free tier). Subsequent requests are fast.
+> **Demo notice:** This project uses a fictional sample IT knowledge base. The sign-in screen is for demonstration only; the FastAPI chat endpoint is public and does not enforce authentication or roles. Do not enter real credentials or confidential support data.
+>
+> **Cold starts:** The hosted Render service may sleep when idle, so the first response can be delayed. Actual latency varies; the recorded offline benchmark averaged 12.72 seconds.
 
-An agentic RAG system that routes employee IT questions across three paths — a private knowledge base, live web search, and an honest "I don't know" fallback — while grounding every answer against retrieved context before returning it. Built with LangGraph, Groq, Pinecone, FastAPI, and Next.js. All metrics are measured by an automated evaluation harness and gated in CI on every push.
+An agentic RAG copilot that routes IT questions through a fictional sample knowledge base, Tavily web search, a direct small-talk response, or a best-effort fallback. It uses a LangGraph workflow with evidence grading and an optional grounding check (`USE_GROUNDING=1`) for generated knowledge-base and web-search answers. Direct replies bypass retrieval, and fallback answers are explicitly not source-grounded.
 
 ---
 
 ## Architecture
 
-The agent is a **LangGraph state machine** with conditional edges. Every question is classified first; IT questions enter the retrieval pipeline, small talk gets a direct reply. Retrieved evidence is graded before generation, and every generated answer is checked for grounding before it leaves the pipeline.
+The agent is a **LangGraph state machine** with conditional edges. Every question is classified first; IT questions enter the retrieval pipeline, while small talk gets a direct reply. Retrieved evidence is graded before generation. When `USE_GROUNDING=1`, generated KB and web answers are checked by a grounding node; direct replies bypass retrieval, and fallback replies are not grounded.
 
 <p align="center">
   <img src="docs/architecture.svg" alt="System Architecture" width="550" />
@@ -22,9 +24,9 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 | Badge | Trigger | Description |
 |---|---|---|
-| `KB` | KB evidence grades as sufficient | Answer generated from private knowledge base |
+| `KB` | KB evidence grades as sufficient | Answer generated from the sample knowledge base |
 | `WEB` | KB grades as insufficient → web search returns results | Answer generated from Tavily web search results |
-| `FALLBACK` | KB + web both insufficient, or grounding fails twice | Honest "I don't know" — no hallucinated answer |
+| `FALLBACK` | KB + web both insufficient, or grounding fails twice | Best-effort answer with a notice that it could not be verified; not source-grounded |
 | `DIRECT` | Router classifies question as `small_talk` | Friendly reply, no retrieval |
 
 ### Demo Screenshots & LangSmith Trace
@@ -63,40 +65,29 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 ---
 
-## Results
+## Evaluation Snapshot
 
-Measured by `eval/run_eval.py` over `eval/dataset.jsonl` (87 questions: 72 KB-mapped, 5 out-of-KB, 10 small-talk). The LLM judge for answer quality is the 120B model (`openai/gpt-oss-120b`) — a different model from the in-pipeline grader to avoid self-grading bias.
+The custom harness evaluates the synthetic `eval/dataset.jsonl` set (87 questions: 72 knowledge-base queries, 5 out-of-KB questions, and 10 small-talk prompts). These are offline results, not production traffic or a formal user study.
 
-| Metric | Baseline | Full Pipeline | How measured |
-|---|---|---|---|
-| Retrieval hit rate@4 | 100% (72/72) | **97.2%** (70/72) | Expected source doc in top-4 retrieved chunks |
-| Routing accuracy | 100% (87/87) | **98.9%** (86/87) | Predicted route matches ground-truth label |
-| Avg answer latency | 7.74 s | **12.72 s** | Wall-clock `graph.invoke()` per IT question |
-| Unsupported claims % | 10.6% | **0.8%** | 120B judge counts claims not backed by context |
+| Metric | Recorded result | Scope |
+|---|---:|---|
+| Retrieval hit rate@4 | **97.2%** (70/72) | Expected source document appeared in the top four for all 72 KB queries |
+| Routing accuracy | **98.9%** (86/87) | Expected route across the 87-question dataset |
+| Average answer latency | **12.72 s** | Recorded evaluation run; not a production SLO |
+| Unsupported-claim estimate | **0.8%** | A separately verified 15-question grounded-answer sample, judged by an LLM |
 
-> **Baseline** = `USE_HYBRID=0, USE_RERANK=0, USE_GROUNDING=0` (plain dense-vector search, no reranking, no grounding check).
->
-> **Full pipeline** = `USE_HYBRID=1, USE_RERANK=1, USE_GROUNDING=1` — hybrid BM25+vector retrieval with Reciprocal Rank Fusion, Cross-Encoder reranking, and a grounding check that regenerates the answer if unsupported claims are detected. The latency increase is the cost of reranking and the extra grounding LLM call; the payoff is a **~92% reduction in unsupported claims** (10.6% → 0.8%).
+The full-pipeline settings are `USE_HYBRID=1`, `USE_RERANK=1`, and `USE_GROUNDING=1`. The recorded baseline run had a 100% retrieval hit rate (72/72), 100% routing accuracy (87/87), and a 10.6% unsupported-claim estimate. The baseline and final unsupported-claim figures were not produced from a matched, independently judged sample, so they should not be presented as a controlled percentage improvement. The judge uses the same 120B model as answer generation; its score is heuristic and should be manually audited.
 
 ---
 
-## KPIs & Success Metrics
+## Quality Gates and Operational Metrics
 
-The following measurable thresholds define project success. They are enforced automatically in CI via `eval/thresholds.json`.
+- CI runs a 10-row retrieval smoke evaluation and gates **only** `hit_rate_at_4` at `≥ 0.75`. It does not run the full 87-question benchmark or call Groq/Tavily.
+- `routing_acc ≥ 0.90` is defined in `eval/thresholds.json`; it is checked when a full evaluation is run with `--gate`, not by the CI smoke job.
+- Unsupported-claim estimates and latency are recorded metrics, not CI-enforced thresholds. They need repeated, comparable runs before being treated as service-level targets.
+- The repository has 8 deterministic unit tests; those tests are not a substitute for end-to-end tests against deployed providers.
 
-| KPI | Target | Actual (Full Pipeline) | Status |
-|---|---|---|---|
-| Retrieval hit rate@4 | ≥ 75% | **97.2%** | ✅ |
-| Routing accuracy | ≥ 90% | **98.9%** | ✅ |
-| Unsupported claims % | < 5% | **0.8%** | ✅ |
-| KB answer latency | < 30 s | **12.72 s avg** | ✅ |
-| CI unit test pass rate | 100% | **100%** (8/8) | ✅ |
-
-**Failure indicators** to monitor in production:
-- Hit rate@4 drops below 75% → KB has drifted; re-ingest documents.
-- Routing accuracy drops below 90% → Router prompt needs tuning.
-- Unsupported claims exceed 10% → Grounding model or generation prompt has regressed.
-- Latency exceeds 30 s consistently → Consider caching embeddings or upgrading Groq tier.
+For a real service, monitor retrieval quality, route errors, unsupported-answer audits, provider failures, latency percentiles, and cost. Define alert thresholds from observed production baselines rather than treating this small offline dataset as an SLO.
 
 ---
 
@@ -112,28 +103,33 @@ LangGraph models the agent as a **typed state machine with conditional edges**, 
 - Visualise the graph and trace every node's latency via `steps`.
 
 ### Why Groq?
-Groq's inference hardware (LPUs) gives sub-second latency on large models with a simple OpenAI-compatible API. The project needs two model sizes — a fast 20B for classification/grading and a large 120B for generation — without managing GPU infrastructure. Groq covers both on a free tier with a single API key.
+
+The project uses Groq's hosted, OpenAI-compatible API for routing, grading, generation, and evaluation. Keeping inference hosted avoids managing GPU infrastructure for this prototype. End-to-end response time includes multiple model calls, retrieval, and optional reranking; the recorded benchmark averaged 12.72 seconds. Provider pricing, rate limits, model availability, and latency depend on the account and can change.
 
 ### Why Pinecone?
-Pinecone is a managed vector database with a generous free Starter tier (100k vectors). Alternatives like Weaviate or Qdrant require self-hosting. Pinecone handles index sharding, replication, and approximate nearest-neighbour search transparently, letting the project focus on retrieval quality rather than infrastructure.
+
+Pinecone provides managed vector search, so the prototype does not need to operate its own vector database. Service limits and pricing depend on the current plan; the demo's configuration should not be treated as a production capacity or cost estimate.
 
 ### Why local sentence-transformers (not an API)?
+
 Running `all-MiniLM-L6-v2` locally means:
-1. **Zero embedding cost** — no API call or token count.
-2. **Deterministic** — the same text always produces the same vector, so the BM25 and Pinecone indices stay in sync.
-3. **CI-friendly** — the smoke evaluation works without network access to an embedding API.
+1. **No per-request embedding API charge** — embedding runs on the app's CPU, which still has compute and memory costs.
+2. **Consistent re-indexing** — the same model produces compatible vectors when rebuilding the Pinecone index; the BM25 corpus and vector index still need to be updated together.
+3. **Fewer provider dependencies** — the smoke evaluation does not call an embedding API, but still needs the model available locally and network access to Pinecone.
 
 ### Why Hybrid BM25 + Vector + RRF?
-Dense vector search excels at semantic similarity; BM25 excels at exact keyword matches (error codes like `0x80070005`, product names). Combining both with Reciprocal Rank Fusion (RRF) is parameter-free and consistently outperforms either method alone on mixed IT queries.
+Dense vector search targets semantic matches; BM25 helps surface exact terms such as error codes and product names. The project combines their rankings with Reciprocal Rank Fusion (RRF); the offline benchmark measures the configured pipeline, but does not establish that the hybrid setup always outperforms either component on other datasets.
 
 ### Why a Cross-Encoder reranker?
-Bi-encoder embeddings (used by Pinecone) rank by cosine similarity of independent encodings. A Cross-Encoder reads query and document *together*, giving much better relevance scores at the cost of running N forward passes. Using it only on the top-20 candidates from RRF keeps latency reasonable while improving precision.
+The Cross-Encoder scores each query-document pair among the top candidates from RRF. This adds inference work and is intended to improve ordering; its effect should be measured with matched ablations on the target corpus.
 
 ### Why FastAPI?
-FastAPI provides automatic OpenAPI docs (`/docs`), Pydantic validation, and async support in ~40 lines. The API surface is small (health + chat), so a lightweight framework is the right choice. Django or Flask would add significant boilerplate with no benefit.
+
+FastAPI provides automatic OpenAPI docs (`/docs`) and Pydantic request validation for a small health-and-chat API. Django would add capabilities the prototype does not currently need.
 
 ### Why Next.js 15 + TypeScript (not Streamlit)?
-Streamlit is fast to prototype but produces apps that look and behave like developer tools. Next.js produces a production-quality, responsive UI that works on mobile. TypeScript catches API contract mismatches at compile time (e.g. if the backend changes the response shape). The App Router + React Server Components also allow the `/api/chat` proxy route to run server-side, keeping the FastAPI URL hidden from the browser.
+
+Next.js and TypeScript provide a responsive UI and typed API contracts. The `/api/chat` route proxies requests server-side, so the backend URL is not bundled into the browser. This proxy is not an authorization boundary: the FastAPI endpoint itself remains publicly reachable and must be protected separately before production use.
 
 ---
 
@@ -166,8 +162,8 @@ The agent treats every question as independent. A real IT copilot needs multi-tu
 **3. Separate embedding service**
 Loading `all-MiniLM-L6-v2` and the Cross-Encoder at startup adds ~30 s cold-start time and ~800 MB RAM. In production I would run these as a dedicated microservice (e.g. a FastAPI sidecar) with a warm model, so the main API process starts instantly and scales independently of the ML models.
 
-**4. Authentication before anything else**
-The API has no auth. Any endpoint on a public host is open to anyone. Before deploying, I would add API-key middleware (a simple `X-API-Key` header check) or OAuth2 at the gateway level. This was consciously deferred to keep the prototype simple, but it is not optional for a real deployment.
+**4. Authentication before real users or data**
+The sign-in screen is a demo gate, not real identity verification; the chat API has no authentication and does not enforce the forwarded role headers. Before using real accounts, add an identity provider, validate signed sessions server-side, and enforce authorization in the API. A UI role label or proxy header must never be treated as proof of identity.
 
 **5. Structured KB with metadata filters**
 All 24 KB documents are searched together. For a larger corpus (thousands of documents), queries about VPN should not search printer guides. I would add category metadata to each chunk at ingest time and pass a Pinecone namespace or metadata filter with every query so retrieval is scoped to the relevant topic area.
@@ -205,14 +201,14 @@ On Windows PowerShell, use:
 Copy-Item .env.example .env
 ```
 
-Required keys in `.env`:
+Required for normal chat and vector retrieval:
 
 ```
 GROQ_API_KEY=...        # https://console.groq.com
 PINECONE_API_KEY=...    # https://app.pinecone.io
-TAVILY_API_KEY=...      # https://app.tavily.com
-LANGSMITH_API_KEY=...   # https://smith.langchain.com (optional — for tracing)
 ```
+
+`TAVILY_API_KEY` enables the web-search path; without it, that path falls back instead of searching. `LANGSMITH_API_KEY` is optional and enables tracing when LangSmith tracing is configured. Provider keys and plan limits are subject to change.
 
 ### 3. Ingest the knowledge base
 
@@ -220,7 +216,7 @@ LANGSMITH_API_KEY=...   # https://smith.langchain.com (optional — for tracing)
 python -m app.ingest
 ```
 
-Embeds the 24 Markdown documents in `data/kb/`, uploads 127 chunks to Pinecone (`it-support-kb` index), and writes `data/chunks.json` for local BM25. Run once; commit `data/chunks.json` so Docker and CI can use the same KB without re-ingesting.
+Embeds the 24 Markdown documents in `data/kb/`, uploads 127 chunks to the Pinecone `it-support-kb` index, and writes `data/chunks.json` for local BM25. Re-run ingestion when the corpus changes. Commit `data/chunks.json` with the matching corpus; each deployed environment still needs access to a populated Pinecone index for vector search.
 
 ### 4. Run the API
 
@@ -320,7 +316,7 @@ python -m eval.run_eval --tag full
 
 ## CI
 
-GitHub Actions runs on every push and pull request to `main`:
+GitHub Actions runs on pushes to `main` and pull requests targeting `main`:
 
 1. **Lint** — `ruff check .`
 2. **Unit tests** — `pytest -q tests` (8 tests)
@@ -328,7 +324,7 @@ GitHub Actions runs on every push and pull request to `main`:
    - Runs retrieval hit rate@4 only (uses the local embedding model and configured retrieval pipeline; no Groq calls)
    - Gates: `hit_rate_at_4 ≥ 0.75`
 
-The smoke evaluation needs `PINECONE_API_KEY`; it does not call Groq or Tavily. Configure `GROQ_API_KEY` and `TAVILY_API_KEY` for full live evaluations. `LANGSMITH_API_KEY` is optional and is only needed when tracing is enabled.
+The smoke evaluation needs `PINECONE_API_KEY` and access to the embedding model; it does not call Groq or Tavily. Configure `GROQ_API_KEY` for routing and answer-quality evaluation, and `TAVILY_API_KEY` to test the web-search path. `LANGSMITH_API_KEY` is optional for tracing.
 
 ---
 
@@ -363,10 +359,21 @@ agentic-rag-it-support/
 
 ---
 
-## Limitations
+## Production Readiness
 
-- **Small synthetic KB** — 24 documents covering a fictional company. Real-world accuracy requires a domain-specific corpus.
-- **Free-tier rate limits** — Groq free tier (~6 000 TPM) throttles batch evaluation. The CI smoke test avoids LLM calls to stay within limits.
-- **LLM-judge bias** — The 120B judge scores its own model family's outputs. Spot-check a sample of flagged answers manually.
-- **Cold-start latency** — Free hosting tiers (Render, HF Spaces) sleep after inactivity; first request may take ~60 s to wake the container.
-- **No auth / multi-tenancy** — The API has no authentication layer. Add an API-key middleware before any production use.
+**Status: demo/prototype, not ready for production users or confidential data.** The following are prerequisites, not features already delivered:
+
+1. **Real identity and authorization:** Replace demo sign-in with an identity provider and signed, validated sessions. The current sign-in does not verify identities and its base64 session cookie is unsigned. Enforce roles and tenant boundaries in the backend; UI profiles and forwarded headers do not restrict access.
+2. **Protect and limit the API:** Require authentication on `/chat`, add per-user/IP rate limits, request-size limits, timeouts, and safe error responses. Add an explicit CORS allowlist if browsers will call the API directly.
+3. **Review data handling:** Replace the fictional KB with approved, maintained documents. Define access control, retention, redaction, and deletion rules. Questions and retrieved context may be sent to Groq; the web-search path sends the question to Tavily. Review provider terms and LangSmith trace contents before using sensitive data.
+4. **Operate for reliability:** Use hosting sized for the local embedding and reranker models, avoid relying on free-tier sleep for an availability target, and monitor provider failures, latency percentiles, and cost. Make readiness checks verify required dependencies; the current `/health` endpoint only reports a static status.
+5. **Validate quality continuously:** Expand the benchmark with representative, reviewed questions; use a held-out set and independent human review for answer support and citations. The current CI smoke test gates retrieval only and is not a full production quality check.
+6. **Test abuse and recovery:** Exercise prompt injection, retrieval poisoning, invalid/oversized inputs, provider outages, key rotation, backups, and re-indexing before onboarding users.
+
+## Current Limitations
+
+- **Synthetic sample corpus:** 24 fictional-company documents are useful for a demo, not a real organization's policies.
+- **Unverified fallback:** The fallback can generate best-effort text without retrieved sources. Its disclaimer is not a guarantee that the text is correct.
+- **Heuristic evaluation:** The 120B judge is also used for answer generation; the unsupported-claim estimate is from a 15-question sample, not an independent production audit.
+- **Cold starts and latency:** Hosted free-tier services may sleep when idle. The recorded 12.72-second average is from an offline evaluation run and is not an availability or latency guarantee.
+- **No real auth, RBAC, or multi-tenancy:** The UI's demo sign-in is not a security boundary; the public FastAPI `/chat` endpoint accepts requests without authenticating a user.
