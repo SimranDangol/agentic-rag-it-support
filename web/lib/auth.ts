@@ -8,13 +8,13 @@ export type UserProfile = {
 };
 
 export const DEMO_USERS: Record<string, UserProfile & { passwordHash: string }> = {
-  "simran@xyz.example": {
-    id: "usr_simran_1",
-    name: "Simran Dangol",
-    email: "simran@xyz.example",
+  "employee@xyz.example": {
+    id: "usr_employee_1",
+    name: "Morgan Brooks",
+    email: "employee@xyz.example",
     role: "Employee",
     department: "Engineering",
-    avatar: "S",
+    avatar: "M",
     passwordHash: "password123",
   },
   "alex@xyz.example": {

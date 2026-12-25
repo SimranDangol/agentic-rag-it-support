@@ -297,7 +297,7 @@ export default function Home() {
             <div className="brand-name">helpdesk<span>copilot</span></div>
           </div>
           <h2>Employee Sign In</h2>
-          <p className="auth-subtitle">Sign in to your XYZ workspace to access IT support</p>
+          <p className="auth-subtitle">Access company IT guidance and step-by-step support.</p>
 
           {loginError && <div className="auth-error">{loginError}</div>}
 
@@ -307,12 +307,12 @@ export default function Home() {
               <button
                 type="button"
                 className="demo-btn"
-                onClick={() => void handleLogin("simran@xyz.example", "password123")}
+                onClick={() => void handleLogin("employee@xyz.example", "password123")}
                 disabled={loginSubmitting}
               >
-                <div className="demo-avatar">S</div>
+                <div className="demo-avatar">M</div>
                 <div className="demo-info">
-                  <strong>Simran Dangol</strong>
+                  <strong>Morgan Brooks</strong>
                   <small>Employee · Engineering</small>
                 </div>
                 <span className="demo-arrow">→</span>
@@ -377,7 +377,7 @@ export default function Home() {
           </form>
 
           <div className="auth-footer">
-            <span>◇</span> Protected by XYZ Zero-Trust SSO & MFA
+            <span>◇</span> Demo workspace · Sample accounts
           </div>
         </div>
       </div>
@@ -405,7 +405,7 @@ export default function Home() {
           <div className="workspace-card">
             <div className="workspace-icon">A</div>
             <div>
-              <strong>XYZ</strong>
+              <strong>Demo Company</strong>
               <small>IT Support</small>
             </div>
             <span className="chevron">⌄</span>
