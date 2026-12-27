@@ -6,8 +6,6 @@ This write-up covers two related but different things: how I use coding agents w
 
 I give coding agents focused tasks with the outcome, relevant files, constraints, and checks. I use them to trace bugs, make contained changes, and draft focused tests; I keep product requirements, architecture, and security decisions in my hands.
 
-I don't have committed custom `AGENTS.md`/Cursor rules or reusable agent skills in this repo; I give task-specific instructions instead.
-
 For example, when changing retrieval, I ask the agent to preserve existing answer paths and add focused tests. I decide what counts as sufficient evidence and check security boundaries; generated code and passing tests still need my review.
 
 My review loop is to read the diff, check that it solves the requested behavior without weakening existing paths, and run the project's checks:
