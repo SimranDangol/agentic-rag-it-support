@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+import urllib.request
 
 from rank_bm25 import BM25Okapi
 
@@ -10,12 +11,6 @@ try:
     from pinecone import Pinecone
 except ModuleNotFoundError:  # pragma: no cover - optional dependency in test env
     Pinecone = None
-
-try:
-    from sentence_transformers import CrossEncoder, SentenceTransformer
-except ModuleNotFoundError:  # pragma: no cover - optional dependency in test env
-    SentenceTransformer = None
-    CrossEncoder = None
 
 
 def tok(text: str) -> list[str]:
@@ -42,16 +37,76 @@ _index = None
 
 def get_embedder():
     global _embedder
-    if _embedder is None and SentenceTransformer is not None:
-        _embedder = SentenceTransformer(config.EMBED_MODEL)
+    if _embedder is None:
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            _embedder = SentenceTransformer(config.EMBED_MODEL)
+        except (ImportError, OSError):
+            _embedder = None
     return _embedder
 
 
 def get_reranker():
     global _reranker
-    if _reranker is None and CrossEncoder is not None:
-        _reranker = CrossEncoder(config.RERANK_MODEL)
+    if _reranker is None:
+        try:
+            from sentence_transformers import CrossEncoder
+
+            _reranker = CrossEncoder(config.RERANK_MODEL)
+        except (ImportError, OSError):
+            _reranker = None
     return _reranker
+
+
+def _post_json(url: str, payload: dict, timeout: float = 10.0) -> dict:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def encode_query(q: str) -> list[float] | None:
+    if config.MODEL_SERVICE_URL:
+        try:
+            res = _post_json(f"{config.MODEL_SERVICE_URL}/embed", {"text": q})
+            return res.get("embedding")
+        except Exception:
+            return None
+    emb = get_embedder()
+    if emb is None:
+        return None
+    return emb.encode(q).tolist()
+
+
+def score_rerank_pairs(q: str, texts: list[str]) -> list[float] | None:
+    if config.MODEL_SERVICE_URL:
+        try:
+            res = _post_json(
+                f"{config.MODEL_SERVICE_URL}/rerank",
+                {"query": q, "texts": texts},
+            )
+            return res.get("scores")
+        except Exception:
+            return None
+    reranker = get_reranker()
+    if reranker is None:
+        return None
+    return list(reranker.predict([(q, t) for t in texts]))
+
+
+def warmup_models() -> None:
+    """Preload local embedding/reranking models when running without a sidecar."""
+    if config.MODEL_SERVICE_URL:
+        return
+    get_embedder()
+    if config.USE_RERANK:
+        get_reranker()
 
 
 def get_index():
@@ -67,11 +122,12 @@ def get_index():
 
 
 def vector_search(q: str, n: int = 20) -> list[str]:
-    emb = get_embedder()
     idx = get_index()
-    if emb is None or idx is None:
+    if idx is None:
         return []
-    v = emb.encode(q).tolist()
+    v = encode_query(q)
+    if v is None:
+        return []
     res = idx.query(vector=v, top_k=n, include_metadata=True)
     return [m["id"] for m in res["matches"]]
 
@@ -129,9 +185,8 @@ def retrieve(q: str, k: int = config.TOP_K) -> list[dict]:
     cands = [BY_ID[i] for i in ids if i in BY_ID]
 
     if config.USE_RERANK and cands:
-        rr = get_reranker()
-        if rr is not None:
-            scores = rr.predict([(q, c["text"]) for c in cands])
+        scores = score_rerank_pairs(q, [c["text"] for c in cands])
+        if scores is not None:
             ranked = sorted(zip(scores, cands), key=lambda x: x[0], reverse=True)
             cands = [c for _, c in ranked]
 

@@ -46,10 +46,15 @@ export async function POST(request: Request) {
       headers["X-User-Role"] = user.role;
     }
 
+    const threadId =
+      "thread_id" in body && typeof body.thread_id === "string"
+        ? body.thread_id
+        : undefined;
+
     const response = await fetch(`${apiUrl}/chat`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ message: body.message }),
+      body: JSON.stringify({ message: body.message, thread_id: threadId }),
       cache: "no-store",
       signal: AbortSignal.timeout(58_000),
     });

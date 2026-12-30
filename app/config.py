@@ -46,3 +46,7 @@ TOP_K = 4
 USE_HYBRID = os.getenv("USE_HYBRID", "1") == "1"
 USE_RERANK = os.getenv("USE_RERANK", "1") == "1"
 USE_GROUNDING = os.getenv("USE_GROUNDING", "1") == "1"
+
+CONVERSATION_DB_PATH = os.getenv("CONVERSATION_DB_PATH", "data/conversations.db")
+MODEL_SERVICE_URL = os.getenv("MODEL_SERVICE_URL", "").strip().rstrip("/")
+WARMUP_MODELS = os.getenv("WARMUP_MODELS", "0") == "1"

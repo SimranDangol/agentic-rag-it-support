@@ -28,6 +28,7 @@ def _invoke_llm(llm, prompt: str, max_retries: int = 2):
 
 class State(TypedDict, total=False):
     question: str
+    history: str
     route: str
     docs: list
     kb_ok: bool
@@ -59,10 +60,14 @@ def timed(name: str):
 @timed("router")
 def route(state: State) -> dict:
     llm = require_llm("router")
+    history = state.get("history", "").strip()
+    history_block = f"Recent conversation:\n{history}\n\n" if history else ""
     r = _invoke_llm(
         llm,
-        "Classify the message. 'it_question' = any technical/IT support problem or request. "
-        "'small_talk' = greetings, thanks, chit-chat.\nMessage: " + state["question"],
+        "Classify the message. 'it_question' = any technical/IT support problem or request "
+        "(including follow-ups to an earlier IT question). "
+        "'small_talk' = greetings, thanks, chit-chat.\n"
+        f"{history_block}Message: {state['question']}",
     )
     return {"route": r.route}
 
@@ -70,10 +75,12 @@ def route(state: State) -> dict:
 @timed("direct")
 def direct(state: State) -> dict:
     llm = require_llm("fast")
+    history = state.get("history", "").strip()
+    history_block = f"Recent conversation:\n{history}\n\n" if history else ""
     msg = _invoke_llm(
         llm,
         "You are a friendly IT helpdesk bot. Reply in one short sentence and "
-        "offer help with IT issues.\nUser: " + state["question"],
+        f"offer help with IT issues.\n{history_block}User: {state['question']}",
     )
     return {"answer": msg.content, "path": "DIRECT", "sources": [], "grounded": True}
 
@@ -113,7 +120,7 @@ GEN_PROMPT = (
     "include every applicable step in its original order; do not skip earlier steps. "
     "If the context is incomplete, state that instead of guessing. "
     "If the context lacks something, say so instead of guessing.\n"
-    "{feedback}\nContext:\n{ctx}\n\nQuestion: {q}"
+    "{feedback}{history}\nContext:\n{ctx}\n\nQuestion: {q}"
 )
 
 
@@ -130,7 +137,12 @@ def generate(state: State) -> dict:
         path = "WEB"
 
     fb = state.get("feedback", "")
-    out = _invoke_llm(llm, GEN_PROMPT.format(feedback=fb, ctx=ctx, q=state["question"]))
+    history = state.get("history", "").strip()
+    history_block = f"\nRecent conversation:\n{history}\n" if history else ""
+    out = _invoke_llm(
+        llm,
+        GEN_PROMPT.format(feedback=fb, history=history_block, ctx=ctx, q=state["question"]),
+    )
     return {"answer": out.content, "sources": sources, "path": path, "context": ctx}
 
 
@@ -161,11 +173,13 @@ def check_grounding(state: State) -> dict:
 @timed("fallback")
 def fallback(state: State) -> dict:
     llm = require_llm("big")
+    history = state.get("history", "").strip()
+    history_block = f"Recent conversation:\n{history}\n\n" if history else ""
     out = _invoke_llm(
         llm,
         "Give a short, careful best-effort answer to this IT question, and state "
         "clearly that you could not verify it against company documents.\n"
-        + state["question"],
+        f"{history_block}{state['question']}",
     )
     note = (
         "\n\nNote: I could not confirm this from our knowledge base or trusted web sources. "

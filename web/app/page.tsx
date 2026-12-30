@@ -73,6 +73,8 @@ function MarkdownRenderer({ content }: { content: string }) {
   );
 }
 
+const THREAD_STORAGE_KEY = "helpdesk_thread_id";
+
 type Path = "KNOWLEDGE BASE" | "WEB" | "FALLBACK" | "DIRECT";
 type Step = { node: string; sec: number };
 type ChatMessage = {
@@ -86,6 +88,7 @@ type ChatMessage = {
   error?: boolean;
 };
 type ChatResponse = {
+  thread_id?: string;
   answer: string;
   path: Path;
   sources?: string[];
@@ -134,6 +137,8 @@ export default function Home() {
   const [loginSubmitting, setLoginSubmitting] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [showSources, setShowSources] = useState(true);
@@ -145,13 +150,43 @@ export default function Home() {
     // Wake the Render backend immediately on page load so cold starts happen before the first message.
     void fetch("/api/health").catch(() => {});
 
-    async function checkAuth() {
+    async function checkAuthAndHistory() {
       try {
         const res = await fetch("/api/auth/me");
         if (res.ok) {
           const data = await res.json();
           if (data.authenticated && data.user) {
             setUser(data.user);
+            const savedThreadId = window.localStorage.getItem(THREAD_STORAGE_KEY);
+            if (savedThreadId) {
+              setThreadId(savedThreadId);
+              const histRes = await fetch(`/api/threads/${encodeURIComponent(savedThreadId)}`);
+              if (histRes.ok) {
+                const histData = (await histRes.json()) as {
+                  messages?: Array<{
+                    role: "user" | "assistant";
+                    content: string;
+                    path?: Path;
+                    sources?: string[];
+                    steps?: Step[];
+                    latency?: number;
+                  }>;
+                };
+                if (Array.isArray(histData.messages) && histData.messages.length > 0) {
+                  setMessages(
+                    histData.messages.map((m) => ({
+                      id: crypto.randomUUID(),
+                      role: m.role,
+                      content: m.content,
+                      path: m.path,
+                      sources: m.sources,
+                      steps: m.steps,
+                      latency: m.latency,
+                    })),
+                  );
+                }
+              }
+            }
           }
         }
       } catch {
@@ -160,7 +195,7 @@ export default function Home() {
         setAuthLoading(false);
       }
     }
-    void checkAuth();
+    void checkAuthAndHistory();
   }, []);
 
   useEffect(() => {
@@ -199,7 +234,15 @@ export default function Home() {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {}
+    window.localStorage.removeItem(THREAD_STORAGE_KEY);
+    setThreadId(null);
     setUser(null);
+    setMessages([]);
+  }
+
+  function startNewConversation() {
+    window.localStorage.removeItem(THREAD_STORAGE_KEY);
+    setThreadId(null);
     setMessages([]);
   }
 
@@ -207,48 +250,150 @@ export default function Home() {
     const message = rawMessage.trim();
     if (!message || pending) return;
 
+    const assistantId = crypto.randomUUID();
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", content: message },
     ]);
     setDraft("");
     setPending(true);
+    setActiveStep("routing");
 
     try {
-      let response = await fetch("/api/chat", {
+      let response = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, thread_id: threadId ?? undefined }),
       });
 
       // Retry once automatically if the Render backend is still finishing a cold start
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         await new Promise((resolve) => setTimeout(resolve, 2500));
-        response = await fetch("/api/chat", {
+        response = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
+          body: JSON.stringify({ message, thread_id: threadId ?? undefined }),
         });
       }
 
-      const result: unknown = await response.json();
-      if (!response.ok) throw new Error(getErrorMessage(result));
-      if (!isChatResponse(result)) {
-        throw new Error("The API returned an invalid chat response.");
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok || !response.body || !contentType.includes("text/event-stream")) {
+        const result: unknown = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(getErrorMessage(result));
+        if (!isChatResponse(result)) {
+          throw new Error("The API returned an invalid chat response.");
+        }
+        if (result.thread_id) {
+          setThreadId(result.thread_id);
+          window.localStorage.setItem(THREAD_STORAGE_KEY, result.thread_id);
+        }
+        setMessages((current) => [
+          ...current,
+          {
+            id: assistantId,
+            role: "assistant",
+            content: result.answer,
+            path: result.path,
+            sources: result.sources ?? [],
+            steps: result.steps ?? [],
+            latency: result.latency,
+          },
+        ]);
+        return;
       }
 
-      setMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: result.answer,
-          path: result.path,
-          sources: result.sources ?? [],
-          steps: result.steps ?? [],
-          latency: result.latency,
-        },
-      ]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let spawned = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+
+        for (const frame of frames) {
+          const line = frame
+            .split("\n")
+            .find((l) => l.startsWith("data: "));
+          if (!line) continue;
+
+          const event = JSON.parse(line.slice(6)) as {
+            type?: string;
+            thread_id?: string;
+            node?: string;
+            content?: string;
+            answer?: string;
+            path?: Path;
+            sources?: string[];
+            steps?: Step[];
+            latency?: number;
+            detail?: string;
+          };
+
+          if (event.type === "thread" && event.thread_id) {
+            setThreadId(event.thread_id);
+            window.localStorage.setItem(THREAD_STORAGE_KEY, event.thread_id);
+          } else if (event.type === "step" && event.node) {
+            setActiveStep(event.node.replaceAll("_", " "));
+          } else if (event.type === "token" && typeof event.content === "string") {
+            const chunk = event.content;
+            if (!spawned) {
+              spawned = true;
+              setMessages((current) => [
+                ...current,
+                { id: assistantId, role: "assistant", content: chunk },
+              ]);
+            } else {
+              setMessages((current) =>
+                current.map((m) =>
+                  m.id === assistantId ? { ...m, content: m.content + chunk } : m,
+                ),
+              );
+            }
+          } else if (event.type === "done") {
+            if (event.thread_id) {
+              setThreadId(event.thread_id);
+              window.localStorage.setItem(THREAD_STORAGE_KEY, event.thread_id);
+            }
+            if (!spawned) {
+              spawned = true;
+              setMessages((current) => [
+                ...current,
+                {
+                  id: assistantId,
+                  role: "assistant",
+                  content: event.answer ?? "",
+                  path: event.path,
+                  sources: event.sources ?? [],
+                  steps: event.steps ?? [],
+                  latency: event.latency,
+                },
+              ]);
+            } else {
+              setMessages((current) =>
+                current.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        content: event.answer ?? m.content,
+                        path: event.path,
+                        sources: event.sources ?? [],
+                        steps: event.steps ?? [],
+                        latency: event.latency,
+                      }
+                    : m,
+                ),
+              );
+            }
+          } else if (event.type === "error") {
+            throw new Error(event.detail ?? "Streaming failed.");
+          }
+        }
+      }
     } catch (error) {
       setMessages((current) => [
         ...current,
@@ -261,6 +406,7 @@ export default function Home() {
       ]);
     } finally {
       setPending(false);
+      setActiveStep(null);
     }
   }
 
@@ -394,7 +540,7 @@ export default function Home() {
 
         <button
           className="new-chat"
-          onClick={() => setMessages([])}
+          onClick={startNewConversation}
           disabled={pending}
         >
           <span>+</span> New conversation
@@ -566,7 +712,10 @@ export default function Home() {
                 <div className="message-row assistant">
                   <div className="avatar assistant-avatar">✳</div>
                   <div className="message-content">
-                    <div className="message-heading"><strong>Support Copilot</strong></div>
+                    <div className="message-heading">
+                      <strong>Support Copilot</strong>
+                      {activeStep && <span>{activeStep}…</span>}
+                    </div>
                     <div className="typing-indicator" aria-label="Assistant is responding"><i /><i /><i /></div>
                   </div>
                 </div>
