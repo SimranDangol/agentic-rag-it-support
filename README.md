@@ -10,9 +10,7 @@
 - **What makes it technically interesting:** Explicit **LangGraph state machine** with bounded grounding retries (`MAX_RETRIES = 1`), hybrid **BM25 + Pinecone vector + RRF + Cross-Encoder reranking**, **SSE token streaming**, **SQLite thread persistence**, and **LangSmith** tracing.
 - **Strongest measured result:** Enabling evidence grading and grounding verification cut the **unsupported-claim estimate from `10.6%` to `0.8%`** on the small synthetic KB (with **97.2%** retrieval hit@4 and **98.9%** routing accuracy).
 
-<p align="center">
-  <img src="docs/screenshots/path_kb.jpg" alt="Agentic RAG IT Support Copilot — Main Application Interface (KB Answer with Citations)" width="840" />
-</p>
+![Agentic RAG IT Support Copilot — KB Answer with Citations](docs/screenshots/path_kb.jpg)
 
 > **Demo notice:** This project uses a fictional sample IT knowledge base. The sign-in screen is for demonstration only; the FastAPI chat endpoint is public and does not enforce authentication or roles. Do not enter real credentials or confidential support data.
 >
@@ -39,21 +37,17 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 ### Demo Screenshots & LangSmith Trace
 
-<table>
-  <tr>
-    <td align="center"><strong>KB Answer with Citations (<code>KB</code>)</strong><br/><img src="docs/screenshots/path_kb.jpg" alt="Knowledge Base Answer with Citations" width="420" /></td>
-    <td align="center"><strong>Web Search Fallback (<code>WEB</code>)</strong><br/><img src="docs/screenshots/path_web.jpg" alt="Web Search Fallback" width="420" /></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Best Effort (<code>FALLBACK</code>)</strong><br/><img src="docs/screenshots/path_fallback.jpg" alt="Best Effort Fallback Path" width="420" /></td>
-    <td align="center"><strong>Quick Reply (<code>DIRECT</code>)</strong><br/><img src="docs/screenshots/path_direct.png" alt="Direct Reply Path" width="420" /></td>
-  </tr>
-</table>
+| KB Answer with Citations (`KB`) | Web Search Fallback (`WEB`) |
+|---|---|
+| ![Knowledge Base Answer with Citations](docs/screenshots/path_kb.jpg) | ![Web Search Fallback](docs/screenshots/path_web.jpg) |
+
+| Best Effort (`FALLBACK`) | Quick Reply (`DIRECT`) |
+|---|---|
+| ![Best Effort Fallback Path](docs/screenshots/path_fallback.jpg) | ![Direct Reply Path](docs/screenshots/path_direct.png) |
 
 #### LangSmith Execution Trace
-<p align="center">
-  <img src="docs/screenshots/langsmith_trace.jpg" alt="LangSmith Execution Trace Waterfall" width="840" />
-</p>
+
+![LangSmith Execution Trace Waterfall](docs/screenshots/langsmith_trace.jpg)
 
 ---
 
@@ -113,7 +107,7 @@ These are offline results recorded in `eval/results.jsonl`, not production traff
 - CI runs a 10-row retrieval smoke evaluation and gates **only** `hit_rate_at_4` at `≥ 0.75`. It does not run the full 87-question benchmark or call Groq/Tavily.
 - `routing_acc ≥ 0.90` is defined in `eval/thresholds.json`; it is checked when a full evaluation is run with `--gate`, not by the CI smoke job.
 - Unsupported-claim estimates and latency are recorded metrics, not CI-enforced thresholds. They need repeated, comparable runs before being treated as service-level targets.
-- The repository has 8 deterministic unit tests; those tests are not a substitute for end-to-end tests against deployed providers.
+- The repository has 11 deterministic unit tests; those tests are not a substitute for end-to-end tests against deployed providers.
 
 For a real service, monitor retrieval quality, route errors, unsupported-answer audits, provider failures, latency percentiles, and cost. Define alert thresholds from observed production baselines rather than treating this small offline dataset as an SLO.
 
@@ -181,14 +175,14 @@ Next.js and TypeScript provide a responsive UI and typed API contracts. The `/ap
 
 ### What I'd design differently
 
-**1. Streaming responses instead of blocking HTTP**
-The current `/chat` endpoint blocks until the full answer is generated (~12 s average). A streaming response (Server-Sent Events or WebSocket) would let the UI render the answer token-by-token, dramatically improving perceived performance. FastAPI supports `StreamingResponse` natively; LangGraph supports `astream_events`. This would be the first change in a production version.
+**1. Native LLM token streaming instead of step-level chunking**
+`/chat/stream` streams LangGraph node updates (`step` events) and answer chunks over SSE (`StreamingResponse`) to the Next.js UI. The next step for lower time-to-first-token would be streaming tokens directly from Groq inside the `generate` node via `astream_events`.
 
-**2. Persistent conversation history**
-The agent treats every question as independent. A real IT copilot needs multi-turn memory — if a user says "I did step 3, now what?", the agent has no context. I would add a `thread_id`-based message store (Redis or a database) and pass conversation history into the router's context window.
+**2. Scaling conversation history beyond local SQLite**
+Conversations are persisted per `thread_id` in local SQLite (`app/history.py`) and restored across page reloads. For multi-instance horizontal scaling, swap SQLite for PostgreSQL or Redis.
 
-**3. Separate embedding service**
-Loading `all-MiniLM-L6-v2` and the Cross-Encoder at startup adds ~30 s cold-start time and ~800 MB RAM. In production I would run these as a dedicated microservice (e.g. a FastAPI sidecar) with a warm model, so the main API process starts instantly and scales independently of the ML models.
+**3. Dedicated embedding & reranking sidecar in deployment**
+Local ML models are lazy-loaded (`get_embedder()` / `get_reranker()`) and can be offloaded to the included `app/model_service.py` sidecar (`MODEL_SERVICE_URL`). Deploying that sidecar separately keeps the main API's cold-start footprint minimal.
 
 **4. Authentication before real users or data**
 The sign-in screen is a demo gate, not real identity verification; the chat API has no authentication and does not enforce the forwarded role headers. Before using real accounts, add an identity provider, validate signed sessions server-side, and enforce authorization in the API. A UI role label or proxy header must never be treated as proof of identity.
@@ -347,7 +341,7 @@ python -m eval.run_eval --tag full
 GitHub Actions runs on pushes to `main` and pull requests targeting `main`:
 
 1. **Lint** — `ruff check .`
-2. **Unit tests** — `pytest -q tests` (8 tests)
+2. **Unit tests** — `pytest -q tests` (11 tests)
 3. **Smoke eval** — `python -m eval.run_eval --limit 10 --tag ci --gate`
    - Runs retrieval hit rate@4 only (uses the local embedding model and configured retrieval pipeline; no Groq calls)
    - Gates: `hit_rate_at_4 ≥ 0.75`
@@ -365,17 +359,20 @@ agentic-rag-it-support/
 │   ├── graph.py         # LangGraph state machine
 │   ├── nodes.py         # route, retrieve, grade_evidence, generate, check_grounding, fallback
 │   ├── retrieval.py     # hybrid BM25 + vector + RRF + cross-encoder rerank
+│   ├── history.py       # SQLite persistent conversation history
+│   ├── model_service.py # optional standalone embedding/reranker sidecar
 │   ├── llm.py           # Groq LLM setup
 │   ├── ingest.py        # KB ingestion pipeline
-│   └── api.py           # FastAPI endpoints
+│   └── api.py           # FastAPI endpoints (including /chat/stream & /threads)
 ├── web/                 # Next.js 15 frontend
-├── docs/                # Architecture and UML diagrams (SVG)
+├── docs/                # Architecture, eval chart, and UML diagrams (SVG)
 ├── data/
 │   ├── kb/              # 24 Markdown knowledge-base documents
 │   └── chunks.json      # BM25 corpus (committed after ingestion)
 ├── eval/
-│   ├── dataset.jsonl    # 87-question evaluation dataset
+│   ├── dataset.jsonl    # 135-question evaluation dataset
 │   ├── run_eval.py      # evaluation harness
+│   ├── plot_comparison.py # generates docs/eval_comparison.svg
 │   ├── thresholds.json  # quality gate thresholds
 │   └── results.jsonl    # appended eval results
 ├── tests/               # pytest unit tests
