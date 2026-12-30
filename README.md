@@ -76,7 +76,7 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 **Key result:** Enabling evidence grading and the grounding check (`USE_GROUNDING=1`) reduced the **unsupported-claim estimate from 10.6% to 0.8%** on this **small synthetic IT knowledge base** (24 fictional documents, 87 evaluation questions).
 
-These are offline results recorded in `eval/results.jsonl`, not production traffic or a formal user study.
+These are offline results recorded in `eval/results.jsonl` from the original 87-question dataset, not production traffic or a formal user study. `eval/dataset.jsonl` has since been expanded to 135 questions and has not yet been re-run live against Groq/Pinecone.
 
 <p align="center">
   <img src="docs/eval_comparison.svg" alt="Baseline vs Final Evaluation Comparison" width="840" />
@@ -291,7 +291,7 @@ python -m pytest -q tests
 ruff check .
 ```
 
-The unit tests cover the API health/validation responses, Markdown chunking, and retrieval ranking. They do not send a real chat request to the LLM.
+The unit tests cover API health/validation responses, SQLite conversation history CRUD, multi-turn `/chat`, SSE `/chat/stream`, Markdown chunking, and retrieval ranking. They do not send a real chat request to the LLM.
 
 Check the frontend separately:
 
