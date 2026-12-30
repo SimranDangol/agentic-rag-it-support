@@ -67,16 +67,24 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 ## Evaluation Snapshot
 
-The custom harness evaluates the synthetic `eval/dataset.jsonl` set (87 questions: 72 knowledge-base queries, 5 out-of-KB questions, and 10 small-talk prompts). These are offline results, not production traffic or a formal user study.
+The custom harness evaluates the synthetic `eval/dataset.jsonl` set (87 questions: 72 knowledge-base queries, 5 out-of-KB questions, and 10 small-talk prompts). These are offline results recorded in `eval/results.jsonl`, not production traffic or a formal user study.
 
-| Metric | Recorded result | Scope |
-|---|---:|---|
-| Retrieval hit rate@4 | **97.2%** (70/72) | Expected source document appeared in the top four for all 72 KB queries |
-| Routing accuracy | **98.9%** (86/87) | Expected route across the 87-question dataset |
-| Average answer latency | **12.72 s** | Recorded evaluation run; not a production SLO |
-| Unsupported-claim estimate | **0.8%** | A separately verified 15-question grounded-answer sample, judged by an LLM |
+<p align="center">
+  <img src="docs/eval_comparison.svg" alt="Baseline vs Final Evaluation Comparison" width="840" />
+</p>
 
-The full-pipeline settings are `USE_HYBRID=1`, `USE_RERANK=1`, and `USE_GROUNDING=1`. The recorded baseline run had a 100% retrieval hit rate (72/72), 100% routing accuracy (87/87), and a 10.6% unsupported-claim estimate. The baseline and final unsupported-claim figures were not produced from a matched, independently judged sample, so they should not be presented as a controlled percentage improvement. The judge uses the same 120B model as answer generation; its score is heuristic and should be manually audited.
+### Baseline vs. Final Comparison
+
+| Metric | Baseline (`OFF`) | Final (`ON`) | Delta | Dataset & Scope |
+|---|---:|---:|---:|---|
+| **Retrieval hit rate@4** | 100.0% (72/72) | **97.2%** (70/72) | −2.8 pp | **Matched** · 72 KB queries |
+| **Routing accuracy** | 100.0% (87/87) | **98.9%** (86/87) | −1.1 pp | **Matched** · 87-question dataset |
+| **Unsupported claims*** | 10.6% | **0.8%** | *not matched* | Baseline run vs. 15-question grounded sample (`sample` tag) |
+| **Average answer latency** | 7.74 s | **12.72 s** | +4.98 s | Offline run; extra time reflects reranking & grounding checks |
+
+*Settings:* **Baseline** = `USE_HYBRID=0`, `USE_RERANK=0`, `USE_GROUNDING=0`; **Final** = `USE_HYBRID=1`, `USE_RERANK=1`, `USE_GROUNDING=1`. The `sample` run (15-question grounded sample with final settings) recorded 93.3% hit rate@4, 100.0% routing accuracy, 12.72 s average latency, and 0.8% unsupported claims.
+
+*\*Caveat:* The baseline and final unsupported-claim figures were **not** produced from a matched, independently judged sample, so they should not be presented as a controlled percentage improvement. The judge uses the same 120B model as answer generation; its score is heuristic and should be manually audited.
 
 ---
 

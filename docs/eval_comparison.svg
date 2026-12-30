@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="440" viewBox="0 0 880 440" role="img" aria-labelledby="title desc">
+  <title id="title">Agentic RAG Evaluation: Baseline vs Final</title>
+  <desc>Grouped bar comparison of recorded offline results from eval/results.jsonl comparing Baseline (hybrid off, rerank off, grounding off) versus Final (hybrid on, rerank on, grounding on) across retrieval hit rate at 4, routing accuracy, unsupported-claim estimate, and average answer latency.</desc>
+
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1; }
+    .title { font: 600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .subtitle { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #64748b; }
+    .panel-title { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .badge-matched { fill: #ecfdf5; stroke: #a7f3d0; stroke-width: 1; }
+    .badge-matched-text { font: 600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #047857; }
+    .badge-warn { fill: #fffbeb; stroke: #fde68a; stroke-width: 1; }
+    .badge-warn-text { font: 600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #b45309; }
+    .bar-base { fill: #94a3b8; }
+    .bar-final { fill: #0f766e; }
+    .bar-label { font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #475569; }
+    .val { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .val-sub { font: 400 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #64748b; }
+    .grid { stroke: #e2e8f0; stroke-width: 1; }
+    .gate { stroke: #d97706; stroke-width: 1.5; stroke-dasharray: 4 3; }
+    .gate-text { font: 500 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #b45309; }
+    .axis { font: 400 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #64748b; }
+    .footnote { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #64748b; }
+    .legend { font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #334155; }
+  </style>
+
+  <!-- Background -->
+  <rect class="bg" x="0" y="0" width="880" height="440" rx="12" />
+  <rect x="0.5" y="0.5" width="879" height="439" rx="11.5" fill="none" stroke="#e2e8f0" />
+
+  <!-- Header -->
+  <text class="title" x="28" y="36">Evaluation Comparison: Baseline vs. Final</text>
+  <text class="subtitle" x="28" y="56">Recorded offline runs from eval/results.jsonl (synthetic IT KB dataset, 87 total questions)</text>
+
+  <!-- Legend -->
+  <g transform="translate(495, 24)">
+    <rect x="0" y="0" width="12" height="12" rx="3" class="bar-base" />
+    <text class="legend" x="18" y="10">Baseline (hybrid / rerank / grounding OFF)</text>
+    <rect x="0" y="20" width="12" height="12" rx="3" class="bar-final" />
+    <text class="legend" x="18" y="30">Final (hybrid / rerank / grounding ON)</text>
+  </g>
+
+  <!-- Panel 1: Retrieval Hit Rate@4 -->
+  <g transform="translate(28, 82)">
+    <rect class="card" x="0" y="0" width="400" height="148" rx="10" />
+    <text class="panel-title" x="16" y="26">Retrieval hit rate@4 (higher is better)</text>
+    <rect class="badge-matched" x="278" y="12" width="106" height="20" rx="10" />
+    <text class="badge-matched-text" x="331" y="25" text-anchor="middle">Matched · n = 72</text>
+
+    <!-- Track gridlines (x=88 to x=338, width=250 => 100%) -->
+    <line class="grid" x1="88" y1="50" x2="88" y2="112" />
+    <line class="grid" x1="213" y1="50" x2="213" y2="112" />
+    <line class="grid" x1="338" y1="50" x2="338" y2="112" />
+    <text class="axis" x="88" y="126" text-anchor="middle">0%</text>
+    <text class="axis" x="213" y="126" text-anchor="middle">50%</text>
+    <text class="axis" x="338" y="126" text-anchor="middle">100%</text>
+
+    <!-- Baseline: 100.0% = 250px -->
+    <text class="bar-label" x="78" y="70" text-anchor="end">Baseline</text>
+    <rect class="bar-base" x="88" y="54" width="250" height="22" rx="4" />
+    <text class="val" x="346" y="70">100.0%</text>
+
+    <!-- Final: 97.2% = 243px -->
+    <text class="bar-label" x="78" y="102" text-anchor="end">Final</text>
+    <rect class="bar-final" x="88" y="86" width="243" height="22" rx="4" />
+    <text class="val" x="346" y="102">97.2%</text>
+
+    <!-- CI Gate: 75% = 187.5px => x = 275.5 -->
+    <line class="gate" x1="275.5" y1="48" x2="275.5" y2="114" />
+    <text class="gate-text" x="275.5" y="136" text-anchor="middle">CI gate: ≥ 75%</text>
+  </g>
+
+  <!-- Panel 2: Routing Accuracy -->
+  <g transform="translate(452, 82)">
+    <rect class="card" x="0" y="0" width="400" height="148" rx="10" />
+    <text class="panel-title" x="16" y="26">Routing accuracy (higher is better)</text>
+    <rect class="badge-matched" x="278" y="12" width="106" height="20" rx="10" />
+    <text class="badge-matched-text" x="331" y="25" text-anchor="middle">Matched · n = 87</text>
+
+    <!-- Track gridlines (x=88 to x=338, width=250 => 100%) -->
+    <line class="grid" x1="88" y1="50" x2="88" y2="112" />
+    <line class="grid" x1="213" y1="50" x2="213" y2="112" />
+    <line class="grid" x1="338" y1="50" x2="338" y2="112" />
+    <text class="axis" x="88" y="126" text-anchor="middle">0%</text>
+    <text class="axis" x="213" y="126" text-anchor="middle">50%</text>
+    <text class="axis" x="338" y="126" text-anchor="middle">100%</text>
+
+    <!-- Baseline: 100.0% = 250px -->
+    <text class="bar-label" x="78" y="70" text-anchor="end">Baseline</text>
+    <rect class="bar-base" x="88" y="54" width="250" height="22" rx="4" />
+    <text class="val" x="346" y="70">100.0%</text>
+
+    <!-- Final: 98.9% = 247.1px -->
+    <text class="bar-label" x="78" y="102" text-anchor="end">Final</text>
+    <rect class="bar-final" x="88" y="86" width="247" height="22" rx="4" />
+    <text class="val" x="346" y="102">98.9%</text>
+
+    <!-- Gate threshold: 90% = 225px => x = 313 -->
+    <line class="gate" x1="313" y1="48" x2="313" y2="114" />
+    <text class="gate-text" x="313" y="136" text-anchor="middle">--gate: ≥ 90%</text>
+  </g>
+
+  <!-- Panel 3: Unsupported-claim Estimate -->
+  <g transform="translate(28, 248)">
+    <rect class="card" x="0" y="0" width="400" height="148" rx="10" />
+    <text class="panel-title" x="16" y="26">Unsupported claims* (lower is better)</text>
+    <rect class="badge-warn" x="256" y="12" width="128" height="20" rx="10" />
+    <text class="badge-warn-text" x="320" y="25" text-anchor="middle">Unmatched sample*</text>
+
+    <!-- Track gridlines (x=88 to x=338, width=250 => 15%) -->
+    <line class="grid" x1="88" y1="50" x2="88" y2="112" />
+    <line class="grid" x1="171.3" y1="50" x2="171.3" y2="112" />
+    <line class="grid" x1="254.7" y1="50" x2="254.7" y2="112" />
+    <line class="grid" x1="338" y1="50" x2="338" y2="112" />
+    <text class="axis" x="88" y="126" text-anchor="middle">0%</text>
+    <text class="axis" x="171.3" y="126" text-anchor="middle">5%</text>
+    <text class="axis" x="254.7" y="126" text-anchor="middle">10%</text>
+    <text class="axis" x="338" y="126" text-anchor="middle">15%</text>
+
+    <!-- Baseline: 10.6% / 15% * 250 = 176.7px -->
+    <text class="bar-label" x="78" y="70" text-anchor="end">Baseline</text>
+    <rect class="bar-base" x="88" y="54" width="176.7" height="22" rx="4" />
+    <text class="val" x="273" y="70">10.6%</text>
+
+    <!-- Final: 0.8% / 15% * 250 = 13.3px -->
+    <text class="bar-label" x="78" y="102" text-anchor="end">Final</text>
+    <rect class="bar-final" x="88" y="86" width="13.3" height="22" rx="4" />
+    <text class="val" x="109" y="102">0.8%</text>
+    <text class="val-sub" x="144" y="102">(15-q sample)</text>
+
+    <text class="axis" x="213" y="138" text-anchor="middle">LLM-judged heuristic (same 120B model family)</text>
+  </g>
+
+  <!-- Panel 4: Average Answer Latency -->
+  <g transform="translate(452, 248)">
+    <rect class="card" x="0" y="0" width="400" height="148" rx="10" />
+    <text class="panel-title" x="16" y="26">Avg answer latency (lower is better)</text>
+    <rect class="badge-warn" x="278" y="12" width="106" height="20" rx="10" />
+    <text class="badge-warn-text" x="331" y="25" text-anchor="middle">Offline run only</text>
+
+    <!-- Track gridlines (x=88 to x=338, width=250 => 15s) -->
+    <line class="grid" x1="88" y1="50" x2="88" y2="112" />
+    <line class="grid" x1="171.3" y1="50" x2="171.3" y2="112" />
+    <line class="grid" x1="254.7" y1="50" x2="254.7" y2="112" />
+    <line class="grid" x1="338" y1="50" x2="338" y2="112" />
+    <text class="axis" x="88" y="126" text-anchor="middle">0 s</text>
+    <text class="axis" x="171.3" y="126" text-anchor="middle">5 s</text>
+    <text class="axis" x="254.7" y="126" text-anchor="middle">10 s</text>
+    <text class="axis" x="338" y="126" text-anchor="middle">15 s</text>
+
+    <!-- Baseline: 7.74s / 15 * 250 = 129px -->
+    <text class="bar-label" x="78" y="70" text-anchor="end">Baseline</text>
+    <rect class="bar-base" x="88" y="54" width="129" height="22" rx="4" />
+    <text class="val" x="225" y="70">7.74 s</text>
+
+    <!-- Final: 12.72s / 15 * 250 = 212px -->
+    <text class="bar-label" x="78" y="102" text-anchor="end">Final</text>
+    <rect class="bar-final" x="88" y="86" width="212" height="22" rx="4" />
+    <text class="val" x="308" y="102">12.72 s</text>
+
+    <text class="axis" x="213" y="138" text-anchor="middle">+4.98 s overhead from reranking &amp; grounding checks</text>
+  </g>
+
+  <!-- Footer footnote -->
+  <text class="footnote" x="28" y="420">*Unsupported-claim rates are NOT from a matched, independently judged sample (final = 15-q grounded sample). Do not read as a controlled % improvement.</text>
+</svg>
