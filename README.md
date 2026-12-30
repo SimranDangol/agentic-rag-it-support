@@ -11,7 +11,7 @@
 - **Strongest measured result:** Enabling evidence grading and grounding verification cut the **unsupported-claim estimate from `10.6%` to `0.8%`** on the small synthetic KB (with **97.2%** retrieval hit@4 and **98.9%** routing accuracy).
 
 <p align="center">
-  <img src="docs/agentic-rag-showcase-full.png" alt="Agentic RAG IT Support Copilot — Main Application Interface" width="840" />
+  <img src="docs/screenshots/path_kb.jpg" alt="Agentic RAG IT Support Copilot — Main Application Interface (KB Answer with Citations)" width="840" />
 </p>
 
 > **Demo notice:** This project uses a fictional sample IT knowledge base. The sign-in screen is for demonstration only; the FastAPI chat endpoint is public and does not enforce authentication or roles. Do not enter real credentials or confidential support data.
