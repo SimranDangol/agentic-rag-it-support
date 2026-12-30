@@ -22,9 +22,7 @@
 
 The agent is a **LangGraph state machine** with conditional edges. Every question is classified first; IT questions enter the retrieval pipeline, while small talk gets a direct reply. Retrieved evidence is graded before generation. When `USE_GROUNDING=1`, generated KB and web answers are checked by a grounding node; direct replies bypass retrieval, and fallback replies are not grounded.
 
-<p align="center">
-  <img src="docs/architecture.svg" alt="System Architecture" width="550" />
-</p>
+![System Architecture](docs/architecture.svg)
 
 ### Answer paths
 
@@ -78,9 +76,7 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 These are offline results recorded in `eval/results.jsonl` from the original 87-question dataset, not production traffic or a formal user study. `eval/dataset.jsonl` has since been expanded to 135 questions and has not yet been re-run live against Groq/Pinecone.
 
-<p align="center">
-  <img src="docs/eval_comparison.svg" alt="Baseline vs Final Evaluation Comparison" width="840" />
-</p>
+![Baseline vs Final Evaluation Comparison](docs/eval_comparison.svg)
 
 ### Baseline vs. Final Comparison
 
@@ -159,15 +155,11 @@ Next.js and TypeScript provide a responsive UI and typed API contracts. The `/ap
 
 ### Sequence Diagram — Query Flow
 
-<p align="center">
-  <img src="docs/sequence_diagram.svg" alt="Sequence Diagram" width="800" />
-</p>
+![Sequence Diagram — Query Flow](docs/sequence_diagram.svg)
 
 ### Class Diagram — Core Components
 
-<p align="center">
-  <img src="docs/class_diagram.svg" alt="Class Diagram" width="550" />
-</p>
+![Class Diagram — Core Components](docs/class_diagram.svg)
 
 ---
 
