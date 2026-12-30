@@ -2,13 +2,21 @@
 
 [![CI](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml/badge.svg)](https://github.com/SimranDangol/agentic-rag-it-support/actions/workflows/ci.yml)
 
-**[Live Demo](https://agentic-rag-it-support-sandy.vercel.app/) · [API Docs](https://agentic-rag-it-support-98ga.onrender.com/docs)**
+**Self-correcting LangGraph IT helpdesk copilot with hybrid retrieval, evidence grading, and grounding verification — streaming answers over SSE with persistent multi-turn threads.**
+
+**[Try Live Demo →](https://agentic-rag-it-support-sandy.vercel.app/) · [Explore FastAPI Docs →](https://agentic-rag-it-support-98ga.onrender.com/docs)**
+
+- **What it does:** Classifies incoming support messages and routes them across a sample IT knowledge base (`KB`), Tavily web search (`WEB`), direct small-talk (`DIRECT`), or a non-grounded fallback (`FALLBACK`).
+- **What makes it technically interesting:** Explicit **LangGraph state machine** with bounded grounding retries (`MAX_RETRIES = 1`), hybrid **BM25 + Pinecone vector + RRF + Cross-Encoder reranking**, **SSE token streaming**, **SQLite thread persistence**, and **LangSmith** tracing.
+- **Strongest measured result:** Enabling evidence grading and grounding verification cut the **unsupported-claim estimate from `10.6%` to `0.8%`** on the small synthetic KB (with **97.2%** retrieval hit@4 and **98.9%** routing accuracy).
+
+<p align="center">
+  <img src="docs/agentic-rag-showcase-full.png" alt="Agentic RAG IT Support Copilot — Main Application Interface" width="840" />
+</p>
 
 > **Demo notice:** This project uses a fictional sample IT knowledge base. The sign-in screen is for demonstration only; the FastAPI chat endpoint is public and does not enforce authentication or roles. Do not enter real credentials or confidential support data.
 >
 > **Cold starts:** The hosted Render service may sleep when idle, so the first response can be delayed. Actual latency varies; the recorded offline benchmark averaged 12.72 seconds.
-
-An agentic RAG copilot that routes IT questions through a fictional sample knowledge base, Tavily web search, a direct small-talk response, or a best-effort fallback. It uses a LangGraph workflow with evidence grading and an optional grounding check (`USE_GROUNDING=1`) for generated knowledge-base and web-search answers. Direct replies bypass retrieval, and fallback answers are explicitly not source-grounded.
 
 ---
 
@@ -31,16 +39,21 @@ The agent is a **LangGraph state machine** with conditional edges. Every questio
 
 ### Demo Screenshots & LangSmith Trace
 
-| Knowledge Base (`KB`) | Web Search (`WEB`) |
-|---|---|
-| ![Knowledge Base Path](docs/screenshots/path_kb.jpg) | ![Web Search Path](docs/screenshots/path_web.jpg) |
+<table>
+  <tr>
+    <td align="center"><strong>KB Answer with Citations (<code>KB</code>)</strong><br/><img src="docs/screenshots/path_kb.jpg" alt="Knowledge Base Answer with Citations" width="420" /></td>
+    <td align="center"><strong>Web Search Fallback (<code>WEB</code>)</strong><br/><img src="docs/screenshots/path_web.jpg" alt="Web Search Fallback" width="420" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Best Effort (<code>FALLBACK</code>)</strong><br/><img src="docs/screenshots/path_fallback.jpg" alt="Best Effort Fallback Path" width="420" /></td>
+    <td align="center"><strong>Quick Reply (<code>DIRECT</code>)</strong><br/><img src="docs/screenshots/path_direct.png" alt="Direct Reply Path" width="420" /></td>
+  </tr>
+</table>
 
-| Best Effort (`FALLBACK`) | Quick Reply (`DIRECT`) |
-|---|---|
-| ![Fallback Path](docs/screenshots/path_fallback.jpg) | ![Direct Reply Path](docs/screenshots/path_direct.png) |
-
-#### LangSmith Trace Waterfall
-![LangSmith Trace](docs/screenshots/langsmith_trace.jpg)
+#### LangSmith Execution Trace
+<p align="center">
+  <img src="docs/screenshots/langsmith_trace.jpg" alt="LangSmith Execution Trace Waterfall" width="840" />
+</p>
 
 ---
 
@@ -194,8 +207,8 @@ Currently the FALLBACK node appends "contact the helpdesk (ext. 4357)" as plain 
 git clone https://github.com/SimranDangol/agentic-rag-it-support.git
 cd agentic-rag-it-support
 uv venv .venv --python 3.11
-# Windows
-.venv\Scripts\activate
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
 # macOS / Linux
 source .venv/bin/activate
 
