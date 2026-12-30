@@ -34,43 +34,41 @@ def _connect() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    with _lock:
-        with _connect() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS threads (
-                    id TEXT PRIMARY KEY,
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS messages (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    thread_id TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    metadata TEXT,
-                    created_at REAL NOT NULL,
-                    FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE
-                );
-                CREATE INDEX IF NOT EXISTS idx_messages_thread_id
-                    ON messages(thread_id, id);
-                """
-            )
+    with _lock, _connect() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS threads (
+                id TEXT PRIMARY KEY,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                thread_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                metadata TEXT,
+                created_at REAL NOT NULL,
+                FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_messages_thread_id
+                ON messages(thread_id, id);
+            """
+        )
 
 
 def ensure_thread(thread_id: str) -> None:
     init_db()
     now = time.time()
-    with _lock:
-        with _connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO threads (id, created_at, updated_at)
-                VALUES (?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at
-                """,
-                (thread_id, now, now),
-            )
+    with _lock, _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO threads (id, created_at, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at
+            """,
+            (thread_id, now, now),
+        )
 
 
 def append_message(
@@ -82,35 +80,33 @@ def append_message(
     ensure_thread(thread_id)
     now = time.time()
     meta_json = json.dumps(metadata) if metadata else None
-    with _lock:
-        with _connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO messages (thread_id, role, content, metadata, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (thread_id, role, content, meta_json, now),
-            )
-            conn.execute(
-                "UPDATE threads SET updated_at = ? WHERE id = ?",
-                (now, thread_id),
-            )
+    with _lock, _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO messages (thread_id, role, content, metadata, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (thread_id, role, content, meta_json, now),
+        )
+        conn.execute(
+            "UPDATE threads SET updated_at = ? WHERE id = ?",
+            (now, thread_id),
+        )
 
 
 def get_messages(thread_id: str, limit: int = 20) -> list[dict[str, Any]]:
     init_db()
-    with _lock:
-        with _connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT role, content, metadata, created_at
-                FROM messages
-                WHERE thread_id = ?
-                ORDER BY id DESC
-                LIMIT ?
-                """,
-                (thread_id, limit),
-            ).fetchall()
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT role, content, metadata, created_at
+            FROM messages
+            WHERE thread_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (thread_id, limit),
+        ).fetchall()
 
     results: list[dict[str, Any]] = []
     for row in reversed(rows):
@@ -128,19 +124,18 @@ def get_messages(thread_id: str, limit: int = 20) -> list[dict[str, Any]]:
 
 def list_threads(limit: int = 20) -> list[dict[str, Any]]:
     init_db()
-    with _lock:
-        with _connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT t.id, t.created_at, t.updated_at, COUNT(m.id) AS message_count
-                FROM threads t
-                LEFT JOIN messages m ON m.thread_id = t.id
-                GROUP BY t.id
-                ORDER BY t.updated_at DESC
-                LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
+    with _lock, _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT t.id, t.created_at, t.updated_at, COUNT(m.id) AS message_count
+            FROM threads t
+            LEFT JOIN messages m ON m.thread_id = t.id
+            GROUP BY t.id
+            ORDER BY t.updated_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
     return [
         {
             "thread_id": row["id"],
@@ -154,10 +149,9 @@ def list_threads(limit: int = 20) -> list[dict[str, Any]]:
 
 def delete_thread(thread_id: str) -> bool:
     init_db()
-    with _lock:
-        with _connect() as conn:
-            cursor = conn.execute("DELETE FROM threads WHERE id = ?", (thread_id,))
-            return cursor.rowcount > 0
+    with _lock, _connect() as conn:
+        cursor = conn.execute("DELETE FROM threads WHERE id = ?", (thread_id,))
+        return cursor.rowcount > 0
 
 
 def format_history(messages: list[dict[str, Any]], max_messages: int = 6) -> str:

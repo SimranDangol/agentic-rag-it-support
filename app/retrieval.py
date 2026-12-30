@@ -1,7 +1,7 @@
 import json
 import re
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 

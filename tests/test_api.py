@@ -113,16 +113,18 @@ def test_chat_stream_sse(tmp_path, monkeypatch):
 
     async def _run_stream():
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            async with client.stream(
+        async with (
+            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+            client.stream(
                 "POST",
                 "/chat/stream",
                 json={"message": "hi there", "thread_id": "stream-1"},
-            ) as resp:
-                assert resp.status_code == 200
-                assert "text/event-stream" in resp.headers["content-type"]
-                lines = [line async for line in resp.aiter_lines()]
-                return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
+            ) as resp,
+        ):
+            assert resp.status_code == 200
+            assert "text/event-stream" in resp.headers["content-type"]
+            lines = [line async for line in resp.aiter_lines()]
+            return [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
 
     with patch("app.api.graph.stream", side_effect=fake_stream):
         events = asyncio.run(_run_stream())
